@@ -314,12 +314,31 @@ export class TradesController {
 }
 ```
 
-### Copilot Module
+### Copilot Module (Stub)
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/copilot/:leagueId/ask` | Ask the AI copilot a question about your team |
 | `GET` | `/copilot/:leagueId/recommendations` | Get automated recommendations |
+
+**Note:** Implement as a stub for now. The `ask` endpoint should accept `{ question: string }` and return `{ answer: "Copilot is not yet configured. This feature will use an LLM to answer fantasy baseball questions." }`. The `recommendations` endpoint should return an empty array `[]`. The full AI integration will be added in a later phase.
+
+```typescript
+@Controller('copilot')
+export class CopilotController {
+  @Post(':leagueId/ask')
+  ask(@Param('leagueId') leagueId: string, @Body('question') question: string) {
+    return {
+      answer: 'Copilot is not yet configured. This feature will use an LLM to answer fantasy baseball questions.',
+    };
+  }
+
+  @Get(':leagueId/recommendations')
+  getRecommendations(@Param('leagueId') leagueId: string) {
+    return [];
+  }
+}
+```
 
 ### Leagues Module
 
@@ -358,7 +377,7 @@ import { AnalyticsClientModule } from '../analytics-client/analytics-client.modu
     ),
     AnalyticsClientModule,
   ],
-  providers: [DailyProcessor],
+  providers: [DailyProcessor, MlbIngestProcessor, RetrosheetProcessor],
 })
 export class QueueModule {}
 ```
@@ -370,6 +389,7 @@ export class QueueModule {}
 import { Processor, Process } from '@nestjs/bull';
 import { Job } from 'bull';
 import { AnalyticsService } from '../analytics-client/analytics.service';
+import { PrismaService } from '../database/prisma.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
@@ -378,34 +398,42 @@ import { Queue } from 'bull';
 export class DailyProcessor {
   constructor(
     private readonly analytics: AnalyticsService,
+    private readonly prisma: PrismaService,
     @InjectQueue('daily-jobs') private readonly queue: Queue,
     @InjectQueue('daily-mlb-update') private readonly mlbQueue: Queue,
   ) {}
 
   // Daily 3am flow: ingest yesterday's MLB data → rebuild projections
-  // This replaces the old standalone rebuild cron. The full pipeline is:
-  //   1. Ingest yesterday's games from MLB Stats API
-  //   2. After ingest completes, trigger projection rebuild
   @Cron('0 3 * * *')
   async scheduleDailyPipeline() {
     await this.mlbQueue.add('ingest-mlb', {});
   }
 
-  // Enqueue weekly simulation on Sunday at 11pm
+  // Enqueue weekly simulation on Sunday at 11pm for all leagues
   @Cron('0 23 * * 0')
   async scheduleWeeklySimulation() {
-    await this.queue.add('simulate', { leagueId: 'all', week: 'current' });
+    const leagues = await this.prisma.fantasyLeague.findMany();
+    const week = getCurrentWeek();
+    for (const league of leagues) {
+      await this.queue.add('simulate', { leagueId: league.leagueId, week });
+    }
   }
 
   @Process('rebuild')
   async handleRebuild(job: Job<{ leagueId: string }>) {
-    await this.analytics.rebuildProjections(job.data.leagueId);
+    if (job.data.leagueId === 'all') {
+      const leagues = await this.prisma.fantasyLeague.findMany();
+      for (const league of leagues) {
+        await this.analytics.rebuildProjections(league.leagueId);
+      }
+    } else {
+      await this.analytics.rebuildProjections(job.data.leagueId);
+    }
   }
 
   @Process('simulate')
-  async handleSimulation(job: Job<{ leagueId: string; week: number | string }>) {
-    const week = typeof job.data.week === 'number' ? job.data.week : getCurrentWeek();
-    await this.analytics.simulateMatchup(job.data.leagueId, week);
+  async handleSimulation(job: Job<{ leagueId: string; week: number }>) {
+    await this.analytics.simulateMatchup(job.data.leagueId, job.data.week);
   }
 }
 
@@ -452,12 +480,44 @@ function getCurrentWeek(): number {
 // yahoo/yahoo.module.ts
 import { Module } from '@nestjs/common';
 import { YahooService } from './yahoo.service';
+import { YahooController } from './yahoo.controller';
 
 @Module({
+  controllers: [YahooController],
   providers: [YahooService],
   exports: [YahooService],
 })
 export class YahooModule {}
+```
+
+**Yahoo OAuth Controller** — Handles the OAuth2 authorization code flow for Yahoo Fantasy API:
+
+```typescript
+// yahoo/yahoo.controller.ts
+import { Controller, Get, Query, Res } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Response } from 'express';
+
+@Controller('yahoo')
+export class YahooController {
+  constructor(private config: ConfigService) {}
+
+  @Get('auth')
+  authorize(@Res() res: Response) {
+    const clientId = this.config.get('YAHOO_CLIENT_ID');
+    const redirectUri = this.config.get('YAHOO_REDIRECT_URI') || 'http://localhost:3000/api/yahoo/callback';
+    const authUrl = `https://api.login.yahoo.com/oauth2/request_auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code`;
+    res.redirect(authUrl);
+  }
+
+  @Get('callback')
+  async callback(@Query('code') code: string) {
+    // TODO: Exchange authorization code for access_token and refresh_token
+    // Store tokens securely (e.g., in the database or encrypted session)
+    // For now, return the code to confirm the flow works
+    return { message: 'OAuth callback received', code };
+  }
+}
 ```
 
 ```typescript
@@ -613,6 +673,7 @@ REDIS_PORT=6379
 ANALYTICS_BASE_URL=http://analytics:8000
 YAHOO_CLIENT_ID=
 YAHOO_CLIENT_SECRET=
+YAHOO_REDIRECT_URI=http://localhost:3000/api/yahoo/callback
 CORS_ORIGIN=http://localhost:4200
 PORT=3000
 ```

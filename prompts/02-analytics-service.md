@@ -141,6 +141,7 @@ class MlbBattingGameStat(Base):
     team_id = Column(Integer)
     plate_appearances = Column(Integer)
     at_bats = Column(Integer)
+    runs = Column(Integer)
     hits = Column(Integer)
     singles = Column(Integer)
     doubles = Column(Integer)
@@ -180,6 +181,7 @@ class PlayerRestOfSeasonProjection(Base):
     player_id = Column(Integer, ForeignKey("mlb_players.player_id"))
     season = Column(Integer)
     created_at = Column(DateTime)
+    proj_runs = Column(Numeric)
     proj_hits = Column(Numeric)
     proj_hr = Column(Numeric)
     proj_rbi = Column(Numeric)
@@ -202,6 +204,7 @@ class PlayerWeeklyProjection(Base):
     week_end = Column(Date)
     exp_games = Column(Integer)
     exp_starts = Column(Integer)
+    proj_runs = Column(Numeric)
     proj_hits = Column(Numeric)
     proj_hr = Column(Numeric)
     proj_rbi = Column(Numeric)
@@ -364,7 +367,7 @@ WEIGHTS = {
     "career": 0.2,
 }
 
-BATTING_CATEGORIES = ["hits", "hr", "rbi", "sb", "total_bases"]
+BATTING_CATEGORIES = ["runs", "hits", "hr", "rbi", "sb", "total_bases"]
 RATE_CATEGORIES = ["avg", "ops"]
 PITCHING_CATEGORIES = ["wins", "strikeouts", "saves_holds", "quality_starts"]
 PITCHING_RATE_CATEGORIES = ["era", "whip"]
@@ -438,7 +441,7 @@ from app.database import SessionLocal
 
 SIMS = 10_000
 
-BATTING_CATS = ["hits", "hr", "rbi", "avg", "sb", "ops"]
+BATTING_CATS = ["runs", "hr", "rbi", "avg", "sb", "ops"]
 PITCHING_CATS = ["wins", "strikeouts", "era", "whip", "saves_holds", "quality_starts"]
 ALL_CATS = BATTING_CATS + PITCHING_CATS
 

@@ -76,6 +76,7 @@ CREATE TABLE mlb_batting_game_stats (
     lineup_position INT,
     plate_appearances INT,
     at_bats INT,
+    runs INT,
     hits INT,
     singles INT,
     doubles INT,
@@ -91,7 +92,7 @@ CREATE TABLE mlb_batting_game_stats (
     gidp INT
 );
 
-CREATE INDEX idx_batting_player_date ON mlb_batting_game_stats(player_id, game_id);
+CREATE UNIQUE INDEX idx_batting_player_game ON mlb_batting_game_stats(player_id, game_id);
 
 -- ============================================================
 -- MLB PITCHING GAME STATS
@@ -117,7 +118,7 @@ CREATE TABLE mlb_pitching_game_stats (
     quality_start_flag BOOLEAN DEFAULT FALSE
 );
 
-CREATE INDEX idx_pitching_player_date ON mlb_pitching_game_stats(player_id, game_id);
+CREATE UNIQUE INDEX idx_pitching_player_game ON mlb_pitching_game_stats(player_id, game_id);
 
 -- ============================================================
 -- PROJECTION LAYER
@@ -129,6 +130,7 @@ CREATE TABLE player_rest_of_season_projections (
     season INT,
     created_at TIMESTAMP DEFAULT NOW(),
 
+    proj_runs NUMERIC,
     proj_hits NUMERIC,
     proj_hr NUMERIC,
     proj_rbi NUMERIC,
@@ -157,6 +159,7 @@ CREATE TABLE player_weekly_projections (
     exp_games INT,
     exp_starts INT,
 
+    proj_runs NUMERIC,
     proj_hits NUMERIC,
     proj_hr NUMERIC,
     proj_rbi NUMERIC,
@@ -418,6 +421,7 @@ model MlbBattingGameStat {
   lineupPosition  Int?    @map("lineup_position")
   plateAppearances Int?   @map("plate_appearances")
   atBats          Int?    @map("at_bats")
+  runs            Int?
   hits            Int?
   singles         Int?
   doubles         Int?
@@ -436,6 +440,7 @@ model MlbBattingGameStat {
   player MlbPlayer? @relation(fields: [playerId], references: [playerId])
   team   MlbTeam?  @relation(fields: [teamId], references: [teamId])
 
+  @@unique([playerId, gameId])
   @@map("mlb_batting_game_stats")
 }
 
@@ -462,6 +467,7 @@ model MlbPitchingGameStat {
   player MlbPlayer? @relation(fields: [playerId], references: [playerId])
   team   MlbTeam?  @relation(fields: [teamId], references: [teamId])
 
+  @@unique([playerId, gameId])
   @@map("mlb_pitching_game_stats")
 }
 
@@ -471,6 +477,7 @@ model PlayerRestOfSeasonProjection {
   season        Int?
   createdAt     DateTime? @default(now()) @map("created_at")
 
+  projRuns          Decimal? @map("proj_runs")
   projHits          Decimal? @map("proj_hits")
   projHr            Decimal? @map("proj_hr")
   projRbi           Decimal? @map("proj_rbi")
@@ -499,6 +506,7 @@ model PlayerWeeklyProjection {
   expGames  Int? @map("exp_games")
   expStarts Int? @map("exp_starts")
 
+  projRuns          Decimal? @map("proj_runs")
   projHits          Decimal? @map("proj_hits")
   projHr            Decimal? @map("proj_hr")
   projRbi           Decimal? @map("proj_rbi")
@@ -797,7 +805,7 @@ DATABASE_URL="postgresql://postgres:postgres@db:5432/baseball"
 
 ## Verification Checklist
 
-- [ ] `postgres/init.sql` creates all 19 tables (16 original + 3 ingestion) with correct types, constraints, and indexes
+- [ ] `postgres/init.sql` creates all 19 tables (16 original + 3 ingestion) with correct types, constraints, and indexes (including UNIQUE on (player_id, game_id) for batting/pitching stats)
 - [ ] Prisma schema compiles without errors (`npx prisma validate`)
 - [ ] Prisma Client generates successfully (`npx prisma generate`)
 - [ ] All table names use `@@map` to match the SQL snake_case convention

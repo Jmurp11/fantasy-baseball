@@ -18,8 +18,10 @@ Steps 2 and 3 can be built in parallel if the shared DB schema and analytics API
 
 ## Project Structure (Final)
 
+All services are created at the repository root:
+
 ```
-fantasy-assistant/
+fantasy-baseball/              # Repository root
 ├── docker-compose.yml
 ├── nest-backend/
 │   ├── src/

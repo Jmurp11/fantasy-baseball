@@ -6,7 +6,7 @@ Create the Docker Compose configuration and supporting infrastructure to run the
 
 ## Docker Compose Configuration
 
-Create `fantasy-assistant/docker-compose.yml`:
+Create `docker-compose.yml` at the project root:
 
 ```yaml
 services:
@@ -185,7 +185,7 @@ docker compose up -d     # Recreates from scratch
 
 ### Development (`.env` file at project root)
 
-Create `fantasy-assistant/.env`:
+Create `.env` at the project root:
 
 ```env
 # Database

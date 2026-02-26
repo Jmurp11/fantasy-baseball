@@ -1,0 +1,378 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model MlbTeam {
+  teamId       Int      @id @default(autoincrement()) @map("team_id")
+  retrosheetId String?  @unique @map("retrosheet_id") @db.VarChar(10)
+  name         String?  @db.VarChar(100)
+  league       String?  @db.VarChar(10)
+  division     String?  @db.VarChar(20)
+
+  homeGames    MlbGame[]  @relation("HomeTeam")
+  awayGames    MlbGame[]  @relation("AwayTeam")
+  battingStats MlbBattingGameStat[]
+  pitchingStats MlbPitchingGameStat[]
+
+  @@map("mlb_teams")
+}
+
+model MlbPlayer {
+  playerId     Int       @id @default(autoincrement()) @map("player_id")
+  retrosheetId String?   @unique @map("retrosheet_id") @db.VarChar(20)
+  mlbId        String?   @map("mlb_id") @db.VarChar(20)
+  firstName    String?   @map("first_name") @db.VarChar(100)
+  lastName     String?   @map("last_name") @db.VarChar(100)
+  bats         String?   @db.Char(1)
+  throws       String?   @db.Char(1)
+  birthDate    DateTime? @map("birth_date") @db.Date
+  debutDate    DateTime? @map("debut_date") @db.Date
+
+  battingStats      MlbBattingGameStat[]
+  pitchingStats     MlbPitchingGameStat[]
+  rosProjections    PlayerRestOfSeasonProjection[]
+  weeklyProjections PlayerWeeklyProjection[]
+  fantasyRosters    FantasyRoster[]
+  transactions      FantasyTransaction[]
+  draftResults      FantasyDraftResult[]
+  keeperAssignments KeeperAssignment[]
+  playerIdMaps      PlayerIdMap[]
+
+  @@map("mlb_players")
+}
+
+model MlbGame {
+  gameId           BigInt    @id @default(autoincrement()) @map("game_id")
+  retrosheetGameId String?   @unique @map("retrosheet_game_id") @db.VarChar(20)
+  gameDate         DateTime  @map("game_date") @db.Date
+  season           Int
+  parkId           String?   @map("park_id") @db.VarChar(20)
+  homeTeamId       Int?      @map("home_team_id")
+  awayTeamId       Int?      @map("away_team_id")
+  attendance       Int?
+  dayNight         String?   @map("day_night") @db.VarChar(5)
+  temperature      Int?
+  windSpeed        Int?      @map("wind_speed")
+  windDirection    String?   @map("wind_direction") @db.VarChar(20)
+  weather          String?   @db.VarChar(50)
+
+  homeTeam     MlbTeam?  @relation("HomeTeam", fields: [homeTeamId], references: [teamId])
+  awayTeam     MlbTeam?  @relation("AwayTeam", fields: [awayTeamId], references: [teamId])
+  battingStats MlbBattingGameStat[]
+  pitchingStats MlbPitchingGameStat[]
+
+  @@map("mlb_games")
+}
+
+model MlbBattingGameStat {
+  id              BigInt  @id @default(autoincrement())
+  gameId          BigInt? @map("game_id")
+  playerId        Int?    @map("player_id")
+  teamId          Int?    @map("team_id")
+  lineupPosition  Int?    @map("lineup_position")
+  plateAppearances Int?   @map("plate_appearances")
+  atBats          Int?    @map("at_bats")
+  runs            Int?
+  hits            Int?
+  singles         Int?
+  doubles         Int?
+  triples         Int?
+  homeRuns        Int?    @map("home_runs")
+  totalBases      Int?    @map("total_bases")
+  rbi             Int?
+  walks           Int?
+  hbp             Int?
+  strikeouts      Int?
+  stolenBases     Int?    @map("stolen_bases")
+  caughtStealing  Int?    @map("caught_stealing")
+  gidp            Int?
+
+  game   MlbGame?  @relation(fields: [gameId], references: [gameId])
+  player MlbPlayer? @relation(fields: [playerId], references: [playerId])
+  team   MlbTeam?  @relation(fields: [teamId], references: [teamId])
+
+  @@unique([playerId, gameId])
+  @@map("mlb_batting_game_stats")
+}
+
+model MlbPitchingGameStat {
+  id              BigInt   @id @default(autoincrement())
+  gameId          BigInt?  @map("game_id")
+  playerId        Int?     @map("player_id")
+  teamId          Int?     @map("team_id")
+  inningsPitched  Decimal? @map("innings_pitched") @db.Decimal(4, 1)
+  hitsAllowed     Int?     @map("hits_allowed")
+  earnedRuns      Int?     @map("earned_runs")
+  walks           Int?
+  strikeouts      Int?
+  homeRunsAllowed Int?     @map("home_runs_allowed")
+  battersFaced    Int?     @map("batters_faced")
+  pitches         Int?
+  strikes         Int?
+  holds           Int?     @default(0)
+  saves           Int?     @default(0)
+  winFlag         Boolean? @default(false) @map("win_flag")
+  qualityStartFlag Boolean? @default(false) @map("quality_start_flag")
+
+  game   MlbGame?  @relation(fields: [gameId], references: [gameId])
+  player MlbPlayer? @relation(fields: [playerId], references: [playerId])
+  team   MlbTeam?  @relation(fields: [teamId], references: [teamId])
+
+  @@unique([playerId, gameId])
+  @@map("mlb_pitching_game_stats")
+}
+
+model PlayerRestOfSeasonProjection {
+  projectionId  String   @id @default(uuid()) @map("projection_id") @db.Uuid
+  playerId      Int?     @map("player_id")
+  season        Int?
+  createdAt     DateTime? @default(now()) @map("created_at")
+
+  projRuns          Decimal? @map("proj_runs")
+  projHits          Decimal? @map("proj_hits")
+  projHr            Decimal? @map("proj_hr")
+  projRbi           Decimal? @map("proj_rbi")
+  projAvg           Decimal? @map("proj_avg")
+  projSb            Decimal? @map("proj_sb")
+  projOps           Decimal? @map("proj_ops")
+  projWins          Decimal? @map("proj_wins")
+  projStrikeouts    Decimal? @map("proj_strikeouts")
+  projEra           Decimal? @map("proj_era")
+  projWhip          Decimal? @map("proj_whip")
+  projSavesHolds    Decimal? @map("proj_saves_holds")
+  projQualityStarts Decimal? @map("proj_quality_starts")
+
+  player MlbPlayer? @relation(fields: [playerId], references: [playerId])
+
+  @@map("player_rest_of_season_projections")
+}
+
+model PlayerWeeklyProjection {
+  id        String    @id @default(uuid()) @db.Uuid
+  playerId  Int?      @map("player_id")
+  leagueId  String?   @map("league_id") @db.Uuid
+  weekStart DateTime? @map("week_start") @db.Date
+  weekEnd   DateTime? @map("week_end") @db.Date
+
+  expGames  Int? @map("exp_games")
+  expStarts Int? @map("exp_starts")
+
+  projRuns          Decimal? @map("proj_runs")
+  projHits          Decimal? @map("proj_hits")
+  projHr            Decimal? @map("proj_hr")
+  projRbi           Decimal? @map("proj_rbi")
+  projAvg           Decimal? @map("proj_avg")
+  projSb            Decimal? @map("proj_sb")
+  projOps           Decimal? @map("proj_ops")
+  projWins          Decimal? @map("proj_wins")
+  projStrikeouts    Decimal? @map("proj_strikeouts")
+  projEra           Decimal? @map("proj_era")
+  projWhip          Decimal? @map("proj_whip")
+  projSavesHolds    Decimal? @map("proj_saves_holds")
+  projQualityStarts Decimal? @map("proj_quality_starts")
+
+  player MlbPlayer? @relation(fields: [playerId], references: [playerId])
+
+  @@map("player_weekly_projections")
+}
+
+model FantasyLeague {
+  leagueId             String  @id @default(uuid()) @map("league_id") @db.Uuid
+  yahooLeagueId        String? @unique @map("yahoo_league_id") @db.VarChar(50)
+  name                 String? @db.VarChar(255)
+  season               Int?
+  playoffStartWeek     Int?    @default(22) @map("playoff_start_week")
+  playoffTeams         Int?    @default(6) @map("playoff_teams")
+  teamsCount           Int?    @default(12) @map("teams_count")
+  weeklyAcquisitionLimit Int?  @default(7) @map("weekly_acquisition_limit")
+
+  teams        FantasyTeam[]
+  rosters      FantasyRoster[]
+  matchups     FantasyMatchup[]
+  transactions FantasyTransaction[]
+  draftResults FantasyDraftResult[]
+  draftPicksTraded DraftPickTraded[]
+  keeperAssignments KeeperAssignment[]
+  simulations  MatchupSimulation[]
+
+  @@map("fantasy_leagues")
+}
+
+model FantasyTeam {
+  teamId      String  @id @default(uuid()) @map("team_id") @db.Uuid
+  leagueId    String? @map("league_id") @db.Uuid
+  yahooTeamId String? @map("yahoo_team_id") @db.VarChar(50)
+  teamName    String? @map("team_name") @db.VarChar(255)
+
+  league       FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  rosters      FantasyRoster[]
+  matchupsA    FantasyMatchup[] @relation("TeamA")
+  matchupsB    FantasyMatchup[] @relation("TeamB")
+  transactions FantasyTransaction[]
+  draftResults FantasyDraftResult[]
+  waiverPriority WaiverPriority?
+  originalPicks  DraftPickTraded[] @relation("OriginalTeam")
+  currentPicks   DraftPickTraded[] @relation("CurrentOwner")
+  keeperAssignments KeeperAssignment[]
+  simulations  MatchupSimulation[]
+
+  @@map("fantasy_teams")
+}
+
+model FantasyRoster {
+  id         String    @id @default(uuid()) @db.Uuid
+  leagueId   String?   @map("league_id") @db.Uuid
+  teamId     String?   @map("team_id") @db.Uuid
+  playerId   Int?      @map("player_id")
+  position   String?   @db.VarChar(10)
+  isActive   Boolean?  @default(true) @map("is_active")
+  rosterDate DateTime? @map("roster_date") @db.Date
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  team   FantasyTeam?   @relation(fields: [teamId], references: [teamId])
+  player MlbPlayer?     @relation(fields: [playerId], references: [playerId])
+
+  @@map("fantasy_rosters")
+}
+
+model FantasyMatchup {
+  matchupId String  @id @default(uuid()) @map("matchup_id") @db.Uuid
+  leagueId  String? @map("league_id") @db.Uuid
+  week      Int?
+  teamA     String? @map("team_a") @db.Uuid
+  teamB     String? @map("team_b") @db.Uuid
+  teamAWins Int?    @map("team_a_wins")
+  teamBWins Int?    @map("team_b_wins")
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  teamARef FantasyTeam? @relation("TeamA", fields: [teamA], references: [teamId])
+  teamBRef FantasyTeam? @relation("TeamB", fields: [teamB], references: [teamId])
+
+  @@map("fantasy_matchups")
+}
+
+model FantasyTransaction {
+  transactionId   String    @id @default(uuid()) @map("transaction_id") @db.Uuid
+  leagueId        String?   @map("league_id") @db.Uuid
+  teamId          String?   @map("team_id") @db.Uuid
+  playerId        Int?      @map("player_id")
+  transactionType String?   @map("transaction_type") @db.VarChar(20)
+  transactionDate DateTime? @default(now()) @map("transaction_date")
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  team   FantasyTeam?   @relation(fields: [teamId], references: [teamId])
+  player MlbPlayer?     @relation(fields: [playerId], references: [playerId])
+
+  @@map("fantasy_transactions")
+}
+
+model WaiverPriority {
+  leagueId     String @map("league_id") @db.Uuid
+  teamId       String @unique @map("team_id") @db.Uuid
+  priorityRank Int?   @map("priority_rank")
+
+  team FantasyTeam @relation(fields: [teamId], references: [teamId])
+
+  @@id([leagueId, teamId])
+  @@map("waiver_priority")
+}
+
+model FantasyDraftResult {
+  id          String @id @default(uuid()) @db.Uuid
+  leagueId    String? @map("league_id") @db.Uuid
+  round       Int?
+  pick        Int?
+  overallPick Int?   @map("overall_pick")
+  teamId      String? @map("team_id") @db.Uuid
+  playerId    Int?    @map("player_id")
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  team   FantasyTeam?   @relation(fields: [teamId], references: [teamId])
+  player MlbPlayer?     @relation(fields: [playerId], references: [playerId])
+
+  @@map("fantasy_draft_results")
+}
+
+model DraftPickTraded {
+  id                 String @id @default(uuid()) @db.Uuid
+  leagueId           String? @map("league_id") @db.Uuid
+  originalTeamId     String? @map("original_team_id") @db.Uuid
+  currentOwnerTeamId String? @map("current_owner_team_id") @db.Uuid
+  season             Int?
+  round              Int?
+
+  league       FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  originalTeam FantasyTeam?   @relation("OriginalTeam", fields: [originalTeamId], references: [teamId])
+  currentOwner FantasyTeam?   @relation("CurrentOwner", fields: [currentOwnerTeamId], references: [teamId])
+
+  @@map("draft_picks_traded")
+}
+
+model KeeperAssignment {
+  id         String  @id @default(uuid()) @db.Uuid
+  leagueId   String? @map("league_id") @db.Uuid
+  teamId     String? @map("team_id") @db.Uuid
+  playerId   Int?    @map("player_id")
+  keeperType String? @map("keeper_type") @db.VarChar(20)
+  season     Int?
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  team   FantasyTeam?   @relation(fields: [teamId], references: [teamId])
+  player MlbPlayer?     @relation(fields: [playerId], references: [playerId])
+
+  @@map("keeper_assignments")
+}
+
+model MatchupSimulation {
+  id              String   @id @default(uuid()) @db.Uuid
+  leagueId        String?  @map("league_id") @db.Uuid
+  week            Int?
+  teamId          String?  @map("team_id") @db.Uuid
+  winProbability  Decimal? @map("win_probability")
+  categoryWinProbs Json?   @map("category_win_probs") @db.JsonB
+  createdAt       DateTime? @default(now()) @map("created_at")
+
+  league FantasyLeague? @relation(fields: [leagueId], references: [leagueId])
+  team   FantasyTeam?   @relation(fields: [teamId], references: [teamId])
+
+  @@map("matchup_simulations")
+}
+
+// ---- Data Ingestion Tables ----
+
+model RawRetrosheetDailyLog {
+  id      BigInt @id @default(autoincrement())
+  rawJson Json?  @map("raw_json") @db.JsonB
+  season  Int?
+
+  @@map("raw_retrosheet_daily_logs")
+}
+
+model PlayerIdMap {
+  id           Int     @id @default(autoincrement())
+  retrosheetId String? @map("retrosheet_id") @db.VarChar(20)
+  mlbId        String? @map("mlb_id") @db.VarChar(20)
+  yahooId      String? @map("yahoo_id") @db.VarChar(50)
+  playerId     Int?    @map("player_id")
+
+  player MlbPlayer? @relation(fields: [playerId], references: [playerId])
+
+  @@map("player_id_map")
+}
+
+model IngestLog {
+  id            String    @id @default(uuid()) @db.Uuid
+  source        String?   @db.VarChar(50)
+  startedAt     DateTime? @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+  status        String?   @db.VarChar(20)
+  rowsProcessed Int?      @map("rows_processed")
+  error         String?
+
+  @@map("ingest_log")
+}
