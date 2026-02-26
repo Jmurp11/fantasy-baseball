@@ -1,0 +1,27 @@
+import { Injectable } from '@nestjs/common';
+import axios from 'axios';
+
+@Injectable()
+export class AnalyticsService {
+  private baseUrl = 'http://analytics:8000';
+
+  async rebuildProjections(leagueId: string) {
+    const res = await axios.post(`${this.baseUrl}/projections/rebuild`, {
+      leagueId,
+    });
+    return res.data;
+  }
+
+  async simulateMatchup(leagueId: string, week: number) {
+    const res = await axios.post(`${this.baseUrl}/simulation/run`, {
+      leagueId,
+      week,
+    });
+    return res.data;
+  }
+
+  async evaluateTrade(payload: any) {
+    const res = await axios.post(`${this.baseUrl}/trades/evaluate`, payload);
+    return res.data;
+  }
+}

@@ -1,0 +1,87 @@
+python analytics requirements:
+fastapi
+uvicorn
+pandas
+numpy
+scipy
+scikit-learn
+psycopg2-binary
+sqlalchemy
+
+main.py:
+from fastapi import FastAPI
+from projections.rebuild import rebuild_projections
+from simulation.run import run_simulation
+from trades.evaluate import evaluate_trade
+
+app = FastAPI()
+
+@app.post("/projections/rebuild")
+def rebuild(payload: dict):
+    return rebuild_projections(payload["leagueId"])
+
+@app.post("/simulation/run")
+def simulate(payload: dict):
+    return run_simulation(payload["leagueId"], payload["week"])
+
+@app.post("/trades/evaluate")
+def trade(payload: dict):
+    return evaluate_trade(payload)
+
+projection-engine.py: 
+projections/rebuild.py
+import pandas as pd
+import numpy as np
+
+def weighted_projection(last_year, last_30, career):
+    return 0.5 * last_year + 0.3 * last_30 + 0.2 * career
+
+def rebuild_projections(league_id):
+    # Load stats from Postgres (pseudo)
+    # df = load_player_stats()
+
+    # Example:
+    projections = []
+
+    for player in []:
+        proj = {
+            "player_id": player["id"],
+            "proj_hr": weighted_projection(
+                player["last_year_hr"],
+                player["last_30_hr"],
+                player["career_hr"]
+            )
+        }
+        projections.append(proj)
+
+    # save back to Postgres
+
+    return {"status": "ok", "players_projected": len(projections)}
+
+    monte carlo: 
+    simulation/run.py
+    
+    import numpy as np
+
+SIMS = 10000
+
+def simulate_category(mean_a, std_a, mean_b, std_b):
+    a_wins = 0
+
+    for _ in range(SIMS):
+        a = np.random.normal(mean_a, std_a)
+        b = np.random.normal(mean_b, std_b)
+        if a > b:
+            a_wins += 1
+
+    return a_wins / SIMS
+
+def run_simulation(league_id, week):
+    # Load projections for both teams
+
+    results = {
+        "HR": simulate_category(10, 2, 8, 2),
+        "SB": simulate_category(5, 1, 7, 1),
+    }
+
+    return results

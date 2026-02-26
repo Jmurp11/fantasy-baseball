@@ -1,0 +1,102 @@
+DATA INGESTION ARCHITECTURE
+
+OVERVIEW
+
+This system uses two ingestion paths:
+
+A)  Historical (one-time bulk load)
+    -   Retrosheet event files
+    -   Retrosheet daily logs
+    -   Retrosheet roster files
+B)  Live Daily Updates (in-season)
+    -   MLB Stats API
+
+Retrosheet = historical warehouse MLB API = current season updater
+
+OVERALL FLOW
+
+cron job (3am) ↓ NestJS enqueues ingest job ↓ Python analytics-service
+performs ingest ↓ Normalize data ↓ Upsert into Postgres ↓ Trigger
+projection rebuild
+
+PART 1 — RETROSHEET HISTORICAL INGEST
+
+Use: - Event files (.EVN/.EVA) - Daily logs - Roster files
+
+One-Time Historical Loader (Python):
+
+Example structure: - retrosheet_loader.py - parse_daily_log() -
+upsert_games() - load_retrosheet_directory()
+
+IMPORTANT: Store raw data first.
+
+Raw table example:
+
+CREATE TABLE raw_retrosheet_daily_logs ( id BIGSERIAL PRIMARY KEY,
+raw_json JSONB, season INT );
+
+PART 2 — LIVE IN-SEASON MLB DATA
+
+Use MLB Stats API
+
+Base URL: https://statsapi.mlb.com/api/v1
+
+Example endpoints: /schedule?sportId=1&date=YYYY-MM-DD
+/game/{gamePk}/boxscore
+
+Daily job: 1. Fetch yesterday’s schedule 2. Fetch boxscore for each game
+3. Normalize 4. Upsert into: - mlb_games - mlb_batting_game_stats -
+mlb_pitching_game_stats
+
+UPSERT STRATEGY
+
+Use idempotent upserts:
+
+INSERT INTO mlb_games (…) VALUES (…) ON CONFLICT (retrosheet_game_id) DO
+UPDATE SET …
+
+For player stats: Conflict target: (player_id, game_id)
+
+PLAYER ID MAPPING
+
+Retrosheet IDs ≠ MLB IDs ≠ Yahoo IDs
+
+Mapping table:
+
+CREATE TABLE player_id_map ( id SERIAL PRIMARY KEY, retrosheet_id
+VARCHAR(20), mlb_id VARCHAR(20), yahoo_id VARCHAR(50), player_id INT
+REFERENCES mlb_players(player_id) );
+
+SCHEDULING
+
+NestJS: - Bull queue: daily-mlb-update - Bull queue: retrosheet-backfill
+
+Analytics service endpoints: POST /ingest/mlb POST /ingest/retrosheet
+
+DATA FLOW TIMELINE
+
+Preseason: - Load historical Retrosheet - Build baseline projections
+
+Daily In-Season: - Pull yesterday MLB data - Update rolling stats -
+Recompute projections - Simulate upcoming week
+
+Sunday Night: - Run full weekly simulation - Store matchup probabilities
+
+DATA QUALITY SAFEGUARDS
+
+CREATE TABLE ingest_log ( id UUID PRIMARY KEY DEFAULT
+uuid_generate_v4(), source VARCHAR(50), started_at TIMESTAMP,
+finished_at TIMESTAMP, status VARCHAR(20), rows_processed INT, error
+TEXT );
+
+WHY THIS DESIGN WORKS
+
+Retrosheet: - Rich historical modeling - Park factors - Weather -
+Long-term regression
+
+MLB API: - Real-time updates - Current season box scores - Pitch
+counts - Role detection
+
+Together: Complete modeling power.
+
+Generated on: 2026-02-15T23:47:31.604652 UTC

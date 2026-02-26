@@ -1,0 +1,78 @@
+install:
+nest new nest-backend
+npm install @nestjs/config @nestjs/axios
+npm install @nestjs/bull bull ioredis
+npm install prisma @prisma/client
+
+nest js architecture:
+src/
+│
+├── database/
+│   └── prisma.service.ts
+│
+├── analytics-client/
+│   └── analytics.service.ts
+│
+├── projections/
+├── simulation/
+├── waivers/
+├── trades/
+├── copilot/
+├── yahoo/
+├── queue/
+
+
+Job Queue:
+(Cron trigger:
+	•	3am → enqueue rebuild job
+	•	Sunday night → enqueue weekly simulation)
+
+@Processor('daily-jobs')
+export class DailyProcessor {
+  constructor(private analytics: AnalyticsService) {}
+
+  @Process('rebuild')
+  async handleRebuild(job: Job) {
+    await this.analytics.rebuildProjections(job.data.leagueId);
+  }
+}
+
+//This type is shared between UI and API
+export interface PlayerProjection {
+  playerId: number;
+
+  hits: number;
+  hr: number;
+  rbi: number;
+  avg: number;
+  sb: number;
+  ops: number;
+
+  wins: number;
+  strikeouts: number;
+  era: number;
+  whip: number;
+  savesHolds: number;
+  qualityStarts: number;
+}
+
+ANALYTICS CLIENT IN NX (API SIDE):
+
+import axios from 'axios';
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class AnalyticsService {
+  private baseUrl = 'http://analytics:8000';
+
+  async rebuildProjections(leagueId: string) {
+    return axios.post(`${this.baseUrl}/projections/rebuild`, { leagueId });
+  }
+
+  async simulateWeek(leagueId: string, week: number) {
+    return axios.post(`${this.baseUrl}/simulation/run`, {
+      leagueId,
+      week,
+    });
+  }
+}

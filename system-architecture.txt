@@ -1,0 +1,32 @@
+fantasy-assistant/
+│
+├── docker-compose.yml
+│
+├── nest-backend/
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── app.module.ts
+│   │   ├── database/
+│   │   ├── yahoo/
+│   │   ├── leagues/
+│   │   ├── rosters/
+│   │   ├── projections/
+│   │   ├── simulation/
+│   │   ├── waivers/
+│   │   ├── trades/
+│   │   ├── copilot/
+│   │   ├── queue/
+│   │   └── analytics-client/
+│   └── Dockerfile
+│
+├── analytics-service/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── projections/
+│   │   ├── simulation/
+│   │   ├── trades/
+│   │   └── utils/
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+└── postgres
